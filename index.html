@@ -77,6 +77,8 @@ dialog#watch::backdrop{background:#000}
 #watch .wmore{display:flex;flex-wrap:wrap;gap:12px 28px}
 #watch .wfoot{display:flex;justify-content:space-between;align-items:flex-start;gap:24px}#watch #wlive{margin-left:auto;font-size:17px;color:rgba(255,255,255,.72);text-decoration:none;border-bottom:1px solid rgba(255,255,255,.35);padding-bottom:6px;white-space:nowrap}#watch #wlive:hover{color:#fff;border-color:var(--tone)}#watch #wlive::after{content:"";display:inline-block;width:.6em;height:.6em;margin-left:.45em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 1h7v7M9 1L1 9' fill='none' stroke='%23fff' stroke-width='1.4'/%3E%3C/svg%3E") center/contain no-repeat}
 @media(max-height:520px){#watch .win{max-width:calc((100dvh - 96px)*16/9)}#watch .wmore{display:none}}
+/* écran étroit : la liste des films de la série prend toute la largeur, le lien « Published by » passe dessous */
+@media(max-width:720px){#watch .wfoot{flex-direction:column;gap:22px}#watch .wmore{gap:2px 26px}#watch #wlive{margin-left:0}}
 #watch .wmore button{color:rgba(255,255,255,.72)}#watch .wmore button[aria-current]{color:#fff;border-color:var(--tone)}
 @media(hover:hover){.films ul:hover li{opacity:.35}
 .films ul li:hover{opacity:1;padding-left:clamp(10px,1.6vw,28px)}}
@@ -123,7 +125,7 @@ dialog#watch::backdrop{background:#000}
 @media(max-width:1000px){.how ol{grid-template-columns:1fr}.how li.pre{grid-column:auto;grid-template-columns:56px minmax(0,1fr);column-gap:8px}.how li.pre i{grid-row:1/4;font-size:11px}.how li.pre h3{grid-column:2;grid-row:auto;margin-top:0}.how li.pre p{grid-column:2;grid-row:auto;margin-top:8px}.how li.pre b{grid-column:2;grid-row:auto}.how li{display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:8px;padding-bottom:6px}.how li i{grid-row:1/4;padding-top:6px}.how li h3{margin-top:0}.how li p{max-width:40ch}.how li b{justify-self:start}}
 .js .rv{opacity:0;transform:translateY(28px);transition:opacity 1s ease,transform 1.1s var(--ease)}
 .js .rv.in{opacity:1;transform:none}
-@media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none;transition:none}#shutter{display:none}h1 .w i,.matte,.fade,.stage,.shade{transition:none!important}.films ul.open li.more{animation:none}dialog#watch{transition:none}.films .bg i{transition:none;transform:none}}
+@media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none;transition:none}#shutter,#cut{display:none}h1 .w i,.matte,.fade,.stage,.shade{transition:none!important}.films ul.open li.more{animation:none}dialog#watch{transition:none}.films .bg i{transition:none;transform:none}}
 @media (max-width:720px){.runs .grid{grid-template-columns:1fr;row-gap:48px}}
 body{font-family:"Rethink Sans",sans-serif;-webkit-font-smoothing:antialiased}
 .stage{isolation:isolate;z-index:0;opacity:0;transition:opacity .7s ease;position:absolute;inset:0;overflow:hidden;background:#000 center/cover no-repeat}
@@ -133,6 +135,7 @@ svg.layer{position:absolute;inset:0;width:100%;height:100%;display:block;pointer
 #tone path{fill:var(--tone)}
 #tone{opacity:0}
 #veil{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;z-index:3;pointer-events:none}
+#cut{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}#shutter{visibility:hidden}
 #lot{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .2s}#lot svg{display:block}
 body.lit .stage{opacity:1}
 .ui{z-index:2}
@@ -289,6 +292,7 @@ body.sw h1 .w i{transform:translateY(110%)}body.sw .cta,body.sw .film{opacity:0;
 <div class="stage" id="stage"><iframe id="p0" allow="autoplay; fullscreen" title="Background film" tabindex="-1" aria-hidden="true" style="z-index:1"></iframe><iframe id="p1" allow="autoplay; fullscreen" title="Next background film" tabindex="-1" aria-hidden="true" style="z-index:0"></iframe>
 <canvas id="veil" aria-hidden="true"></canvas></div>
 <div class="shade"></div><div class="matte t"></div><div class="matte b"></div>
+<canvas id="cut" aria-hidden="true"></canvas>
 <svg class="layer" id="shutter" aria-hidden="true"><defs><mask id="hole" maskUnits="userSpaceOnUse"><rect id="mrect" fill="#fff"/><g id="mg" fill="#000"></g></mask></defs><rect id="blk" fill="#000" mask="url(#hole)"/></svg>
 <div class="layer" id="lot" aria-hidden="true"></div>
 <svg class="layer" id="tone" aria-hidden="true"><defs id="dd"></defs><g id="tg"></g></svg>
@@ -441,10 +445,15 @@ const mg=$('mg'), tg=$('tg'), stage=$('stage');let player=$('p0'),spare=$('p1'),
 for(const g of [mg,tg]) for(const d of PATHS){const p=document.createElementNS(NS,'path');p.setAttribute('d',d);g.appendChild(p);}
 const sig=$('sig'); sig.innerHTML=sig.textContent.split(' ').map((w,i)=>`<span class="w"><i style="transition-delay:${(i*55)}ms">${w}</i></span>`).join(' ');
 let W,H,bb,base,anchors=[],k=0,idx=0,busy=false,zoom=1;
+// Le symbole est découpé dans un voile noir dessiné sur un canevas (cut) : le SVG #shutter ne sert plus qu'à mesurer le symbole.
+// Un masque SVG plein écran se redessinait sans carte graphique à chaque image, trop lent sur téléphone. csize borne le nombre de pixels : plus fin au repos, plus léger pendant la traversée.
+const cut=$('cut'),cx=cut.getContext('2d'),P2=PATHS.map(d=>new Path2D(d));let cr=1,diving=false;
+function csize(max){const r=Math.min(devicePixelRatio||1,2,Math.sqrt(max/(W*H))),w=Math.round(W*r),h=Math.round(H*r);if(cut.width!==w||cut.height!==h){cut.width=w;cut.height=h;}cr=r;}
+function cdraw(s,tx,ty){cx.setTransform(1,0,0,1,0,0);cx.globalCompositeOperation='source-over';cx.fillStyle='#000';cx.fillRect(0,0,cut.width,cut.height);cx.globalCompositeOperation='destination-out';cx.setTransform(cr*s,0,0,cr*s,cr*tx,cr*ty);for(const p of P2)cx.fill(p);}
 function measure(){
   W=$('opening').clientWidth;H=$('opening').clientHeight;
   for(const s of [$('shutter'),$('tone')]) s.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  vr=Math.min(devicePixelRatio||1,2);$('veil').width=Math.round(W*vr);$('veil').height=Math.round(H*vr);
+  vr=Math.min(devicePixelRatio||1,2);$('veil').width=Math.round(W*vr);$('veil').height=Math.round(H*vr);csize(diving?2.2e6:6e6);
   for(const r of [$('mrect'),$('blk')]){r.setAttribute('x',-W);r.setAttribute('y',-H);r.setAttribute('width',3*W);r.setAttribute('height',3*H);}
   mg.removeAttribute('transform'); bb=mg.getBBox();
   const s=Math.min(H*.36/bb.height,W*.5/bb.width);
@@ -491,15 +500,15 @@ let wlast=0,wend=0;const untouch=()=>{removeEventListener('touchstart',ontouch);
 const onwheel=e=>{const n=performance.now();if(done){if(n<wend&&n-wlast<160){e.preventDefault();wlast=n;}else removeEventListener('wheel',onwheel);return;}e.preventDefault();wlast=n;drive(e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?innerHeight:1));};
 const ontouch=e=>{if(done){if(e.type==='touchstart')untouch();else if(e.cancelable)e.preventDefault();return;}const y=e.touches[0].clientY;if(e.type==='touchstart'){ty=y;return;}if(ty===null)return;if(e.cancelable)e.preventDefault();drive((ty-y)*2.4);ty=y;};
 function finish(){if(done)return;done=true;skip=true;$('lot').style.opacity=0;if(rush)wend=performance.now()+1200;else{removeEventListener('wheel',onwheel);untouch();}
-  for(const id of ['tone','shutter']){const el=$(id),c=getComputedStyle(el).opacity;el.getAnimations().forEach(a=>a.cancel());el.style.opacity=c;el.animate([{opacity:c},{opacity:0}],{duration:RM?0:420,easing:'ease',fill:'forwards'});}
+  for(const id of ['tone','cut']){const el=$(id),c=getComputedStyle(el).opacity;el.getAnimations().forEach(a=>a.cancel());el.style.opacity=c;el.animate([{opacity:c},{opacity:0}],{duration:RM?0:420,easing:'ease',fill:'forwards'});}
   document.body.classList.add('lit','on');onskip&&onskip();{const p=still(nextIdx);if(p)new Image().src=p;}setTimeout(prime,1200);}
-function dive(ms){push=Math.min(push,.6);return new Promise(res=>{let last=performance.now();(function f(n){if(done)return res();const dt=Math.min(50,n-last),g=push*.18;last=n;push-=g;dp=Math.min(1,dp+dt/ms+g);const t=dp,e=ease(t);
-  apply(Math.exp(Math.log(ZMAX)*e));$('shutter').style.opacity=e>.82?1-(e-.82)/.18:1;if(e>.9)document.body.classList.add('on');
+function dive(ms){push=Math.min(push,.6);diving=true;csize(2.2e6);return new Promise(res=>{let last=performance.now();(function f(n){if(done)return res();const dt=Math.min(50,n-last),g=push*.18;last=n;push-=g;dp=Math.min(1,dp+dt/ms+g);const t=dp,e=ease(t);
+  apply(Math.exp(Math.log(ZMAX)*e));cut.style.opacity=e>.82?1-(e-.82)/.18:1;if(e>.9)document.body.classList.add('on');
   t<1?requestAnimationFrame(f):res();})(last);});}
 function apply(z){ zoom=z; const a=anchors[k%anchors.length], s=base.s*z;
   // at z=1 the symbol is centred; as z grows the anchor point travels to the screen centre
   const t=Math.min(1,Math.log(z)/Math.log(12)); const fx=base.cx+(a.x-base.cx)*t, fy=base.cy+(a.y-base.cy)*t;
-  const tr=`translate(${W/2-fx*s} ${H/2-fy*s}) scale(${s})`; mg.setAttribute('transform',tr); tg.setAttribute('transform',tr);}
+  const tx=W/2-fx*s,ty=H/2-fy*s;cdraw(s,tx,ty);if(!diving)tg.setAttribute('transform',`translate(${tx} ${ty}) scale(${s})`);}
 const ZMAX=260, ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const small=()=>innerWidth*(devicePixelRatio||1)<=1400;
@@ -542,8 +551,8 @@ async function intro(){$('watch').addEventListener('close',unwatch);$('wclose').
   trameData().then(d=>{TRAME=d;trame();}).catch(()=>{});
   new IntersectionObserver(([e])=>{vis=e.isIntersecting;if(!$('watch').open)say(vis?'play':'pause');}).observe($('opening'));
   $('next').addEventListener('pointerenter',prime);$('next').addEventListener('focus',prime);setTimeout(prime,7000);
-  if(ENTRIES.length>TOP){const all=$('all'),N=ENTRIES.reduce((n,e)=>n+e.films.length,0),ul=$('list');all.hidden=false;all.textContent=`All ${N} films`;all.setAttribute('aria-expanded','false');
-    all.onclick=()=>{const o=!ul.classList.contains('open');ul.classList.toggle('open',o);all.setAttribute('aria-expanded',o);all.textContent=o?'Show fewer films':`All ${N} films`;
+  if(ENTRIES.length>TOP){const all=$('all'),ul=$('list');all.hidden=false;all.textContent='All films';all.setAttribute('aria-expanded','false');
+    all.onclick=()=>{const o=!ul.classList.contains('open');ul.classList.toggle('open',o);all.setAttribute('aria-expanded',o);all.textContent=o?'Show fewer films':'All films';
       // les lignes qui arrivent sous le pointeur ne déclenchent pas leur vignette pendant leur entrée
       if(o){ul.style.pointerEvents='none';setTimeout(()=>ul.style.pointerEvents='',700);}else $('films').scrollIntoView();};}
   // l'en-tête reste en haut : transparent sur le cache noir de l'ouverture, plein dès que l'ouverture part
