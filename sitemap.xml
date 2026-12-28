@@ -1,2 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://marilean.fr/cgv/</loc></url><url><loc>https://marilean.fr/gtc/</loc></url></urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://marilean.fr/</loc></url>
+  <url><loc>https://marilean.fr/entrepreneurs-first.html</loc></url>
+  <url><loc>https://marilean.fr/studio.html</loc></url>
+  <url><loc>https://marilean.fr/legal.html</loc></url>
+  <url><loc>https://marilean.fr/gtc.html</loc></url>
+  <url><loc>https://marilean.fr/cgv.html</loc></url>
+  <url><loc>https://marilean.fr/privacy.html</loc></url>
+  <url><loc>https://marilean.fr/confidentialite.html</loc></url>
+</urlset>
